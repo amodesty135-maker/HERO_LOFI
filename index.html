@@ -81,6 +81,7 @@ body{
   window.addEventListener("resize",resize);
 
   let score=0,gameRunning=true,paused=false,difficulty=1;
+  let combo=0,comboUntil=0;
   let obstacles=[],snowflakes=[],particles=[],sparkles=[],bullets=[],keys={};
   let lastObstacle=0,lastSnowflake=0,lastPower=0,lastShot=0;
   let touchPoint=null,wind=0,windTarget=0,windChangeAt=0;
@@ -251,7 +252,11 @@ body{
 
     obstacles.forEach((o,i)=>{
       o.y+=o.speed;
-      if(o.y>610){obstacles.splice(i,1);score+=8;return;}
+      if(o.y>610){
+        obstacles.splice(i,1);
+        if(o.enemy){combo=0;comboUntil=0;}
+        score+=8;return;
+      }
       if(collision({x:player.x+12,y:player.y+15,width:48,height:85},o)){
         if(now<shieldUntil){
           burst(o.x+o.width/2,o.y,"#60a5fa",22);obstacles.splice(i,1);shieldUntil=0;
@@ -264,10 +269,19 @@ body{
       if(b.y<-25){bullets.splice(i,1);continue;}
       for(let j=obstacles.length-1;j>=0;j--){
         const o=obstacles[j];
-        if(collision(b,o)){
-          bullets.splice(i,1);o.hp--;
+        // Bullets pass through ordinary ice blocks and only hit black Lofi enemies.
+        if(o.enemy&&collision(b,o)){
+          bullets.splice(i,1);
+          o.hp--;
           burst(b.x,b.y,"#fde68a",7);
-          if(o.hp<=0){burst(o.x+o.width/2,o.y,"#67e8f9",18);obstacles.splice(j,1);score+=18;}
+          if(o.hp<=0){
+            combo=Date.now()<=comboUntil?combo+1:1;
+            comboUntil=Date.now()+3000;
+            const comboPoints=25*combo;
+            burst(o.x+o.width/2,o.y,"#c084fc",24);
+            obstacles.splice(j,1);
+            score+=comboPoints;
+          }
           break;
         }
       }
@@ -285,7 +299,10 @@ body{
     updateParticles();
     if(activePower&&now>powerUntil&&activePower!=="SHIELD")activePower=null;
     if(now>shieldUntil&&activePower==="SHIELD")activePower=null;
-    powerStatus.textContent=activePower&&now<=powerUntil?activePower+" ACTIVE":"";
+    if(combo>0&&now>comboUntil)combo=0;
+    const powerText=activePower&&now<=powerUntil?activePower+" ACTIVE":"";
+    const comboText=combo>0?"COMBO x"+combo+" ("+(25*combo)+" PTS)":"";
+    powerStatus.textContent=[powerText,comboText].filter(Boolean).join("  •  ");
     difficulty=1+score/220;
     scoreEl.textContent="Score: "+Math.floor(score);
     score+=.12;
@@ -331,7 +348,7 @@ body{
     pauseScreen.style.display="none";
   }
   function restartGame(){
-    score=0;obstacles=[];snowflakes=[];bullets=[];sparkles=[];
+    score=0;combo=0;comboUntil=0;obstacles=[];snowflakes=[];bullets=[];sparkles=[];
     player.x=164;player.y=450;difficulty=1;activePower=null;
     powerUntil=0;shieldUntil=0;gameRunning=true;paused=false;
     gameOverScreen.style.display="none";pauseScreen.style.display="none";

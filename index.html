@@ -159,24 +159,44 @@ body{
   }
 
   function drawSpikyBlock(x,y,w,h,enemy){
-    ctx.fillStyle=enemy?"#334155":"#22d3ee";ctx.fillRect(x,y+12,w,h-12);
-    ctx.fillStyle=enemy?"#0f172a":"#67e8f9";ctx.fillRect(x+4,y+16,w-8,h-20);
+    // Slightly smaller ice platforms keep more room for dodging.
+    ctx.fillStyle=enemy?"#334155":"#22d3ee";
+    ctx.fillRect(x,y+9,w,h-9);
+    ctx.fillStyle=enemy?"#0f172a":"#67e8f9";
+    ctx.fillRect(x+3,y+12,w-6,h-15);
     ctx.fillStyle=enemy?"#94a3b8":"#a5f3fc";
-    const spikes=5,sw=w/spikes;
+    const spikes=4,sw=w/spikes;
     for(let i=0;i<spikes;i++){
-      ctx.beginPath();ctx.moveTo(x+i*sw,y+12);ctx.lineTo(x+i*sw+sw/2,y);ctx.lineTo(x+(i+1)*sw,y+12);ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.moveTo(x+i*sw,y+9);ctx.lineTo(x+i*sw+sw/2,y);ctx.lineTo(x+(i+1)*sw,y+9);ctx.closePath();ctx.fill();
     }
     if(enemy){
-      // Small black Lofi enemy riding selected falling blocks.
-      ctx.fillStyle="#05070d";ctx.beginPath();ctx.ellipse(x+w/2,y+3,13,16,0,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle="#111827";ctx.beginPath();ctx.arc(x+w/2-5,y,2,0,Math.PI*2);ctx.arc(x+w/2+5,y,2,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle="#94a3b8";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+w/2,y+7,6,.2,Math.PI-.2);ctx.stroke();
+      // Black Lofi pilot in a compact enemy spaceship above the ice block.
+      const cx=x+w/2, sy=y-39;
+      ctx.save();
+      ctx.shadowColor="#a855f7";ctx.shadowBlur=10;
+      ctx.fillStyle="#111827";ctx.strokeStyle="#64748b";ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(cx-20,sy+30);ctx.quadraticCurveTo(cx,sy+43,cx+20,sy+30);
+      ctx.lineTo(cx+15,sy+14);ctx.quadraticCurveTo(cx,sy+5,cx-15,sy+14);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.shadowBlur=0;
+      ctx.save();ctx.beginPath();ctx.ellipse(cx,sy+14,12,17,0,0,Math.PI*2);ctx.clip();
+      ctx.fillStyle="#05070d";ctx.fillRect(cx-13,sy-5,26,39);
+      if(lofiImage.complete&&lofiImage.naturalWidth){
+        ctx.filter="brightness(.16) grayscale(1) contrast(1.4)";
+        ctx.drawImage(lofiImage,0,0,lofiImage.naturalWidth,Math.floor(lofiImage.naturalHeight*.62),cx-13,sy-4,26,37);
+        ctx.filter="none";
+      }
+      ctx.restore();
+      ctx.strokeStyle="#a78bfa";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cx,sy+14,12,17,0,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle="#a855f7";ctx.beginPath();ctx.moveTo(cx-9,sy+31);ctx.lineTo(cx,sy+41);ctx.lineTo(cx+9,sy+31);ctx.fill();
+      ctx.restore();
     }
   }
 
   function spawnObstacle(){
-    const width=45+Math.random()*35;
-    obstacles.push({x:Math.random()*(400-width),y:-75,width,height:52,speed:3.1+difficulty*.45,enemy:Math.random()<.22,hp:Math.random()<.22?2:1});
+    const width=34+Math.random()*26;
+    const height=40;
+    const enemy=Math.random()<.22;
+    obstacles.push({x:Math.random()*(400-width),y:-82,width,height,speed:3.1+difficulty*.45,enemy,hp:1});
   }
   function spawnSnowflake(){
     snowflakes.push({x:Math.random()*370,y:-30,size:22,speed:2+Math.random()*2.2,type:"normal",color:"#e0f2fe",label:""});
@@ -270,7 +290,8 @@ body{
       for(let j=obstacles.length-1;j>=0;j--){
         const o=obstacles[j];
         // Bullets pass through ordinary ice blocks and only hit black Lofi enemies.
-        if(o.enemy&&collision(b,o)){
+        const enemyShipHit=o.enemy&&collision(b,{x:o.x+o.width/2-18,y:o.y-42,width:36,height:44});
+        if(o.enemy&&(enemyShipHit||collision(b,o))){
           bullets.splice(i,1);
           o.hp--;
           burst(b.x,b.y,"#fde68a",7);
